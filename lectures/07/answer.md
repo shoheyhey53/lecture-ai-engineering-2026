@@ -1,37 +1,75 @@
-# 第7回 演習・宿題（準備中）
+# 第7回 演習・宿題（途中）
 
 ## 現在の状態
 
-AWSアカウントへのログイン、実行先の照合、実際のplan・apply・動作確認は**未実施**。この作業でAWSリソースはまだ作成していない。基礎・実装・発展の完了は、実際に試して記録するまで判定しない。
-
-第7回開始タグ `lec07-start` から作業を開始し、AWSに接続しない範囲で次を確認した。
-
-- `npm ci` と `npm run build`：成功。画面のビルドファイルをローカルに生成した。
-- `terraform fmt -check -recursive`：成功。
-- `terraform init -backend=false -lockfile=readonly -input=false`：成功。固定されたproviderを取得した。
-- `terraform validate -no-color`：成功。これはTerraform構文・設定の検証であり、AWS上のplanや動作の検証ではない。
-
-## 構成の確認
-
-教材のTerraform定義から、CloudFrontで画面を配信し、画面ファイルはS3に保存される。API GatewayのPOSTにはCognito認証が設定され、LambdaがBedrockを呼び出す。ログはCloudWatch Logsに記録する。コードを読んで確認した内容であり、実際に作成・アクセスできたという結果ではない。
+受講用AWSアカウントにSSOで接続し、Studentロールと配布されたアカウントを照合した。state保存用S3バケットを作り、画面をビルドし、初回planまで実行した。**アプリ本体のapply・動作確認・宿題は未実施。** S3のstate保存用バケットは作成済みで、片付けはまだ行っていない。
 
 ## 演習
 
-- STEP 1：講座用AWSアカウントへのSSOログインと実行先確認は未実施。
-- STEP 2：state用S3バケットの作成は未実施。画面ビルドのみローカルで完了。
-- STEP 3：AWSに接続するplanは未実施。作成件数やLambdaの実際の計画は未確認。
-- STEP 4：apply、CloudFrontの作成は未実施。
-- STEP 5：ログイン、質問、認証なしAPIの確認、CloudWatch Logsの確認は未実施。
+- STEP 1：講座のSSOでログイン。アカウントとロールを照合し、BedrockのNova Liteを直接呼び出せることを確認。
+- STEP 2：既存のstateバケットがないことを確認して新規作成し、非公開・バージョニング・暗号化などを設定。画面の `npm ci` と `npm run build` は成功。
+- STEP 3：`terraform fmt -check -recursive`、`terraform validate` は成功。planの最後は **36 to add, 0 to change, 0 to destroy**。CloudFront、S3、Cognito、API Gateway、Lambda、CloudWatch Logs、IAMロールなどが作成対象。
+- LambdaにはBedrockの `InvokeModel` と `InvokeModelWithResponseStream` を許可する。教材の設定では対象リソースが `*` で、共有Bedrock用ロールを引き受ける許可も含まれる。共有用設定は残っているが、今回の直接呼び出し確認では自分のアカウントのBedrockが利用可能だった。
+- STEP 4・5：**未実施**。apply、画面へのログイン、回答、ログイン前の401、CloudWatch Logsは確認できていない。
 
-アカウントID・メールアドレス・トークン・パスワード・画面URLはこのファイルに書かない。planの記録は講座指定の手順でIDとメールアドレスを伏せてから行う。
+### STEP 3 のplanから、Lambdaのブロック
+
+アカウントIDは伏せている。
+
+```text
+  # aws_lambda_function.chat will be created
+  + resource "aws_lambda_function" "chat" {
+      + architectures                  = (known after apply)
+      + arn                            = (known after apply)
+      + code_sha256                    = (known after apply)
+      + filename                       = "./.build/chat_lambda.zip"
+      + function_name                  = "simplechat-chat"
+      + handler                        = "index.lambda_handler"
+      + id                             = (known after apply)
+      + invoke_arn                     = (known after apply)
+      + last_modified                  = (known after apply)
+      + memory_size                    = 128
+      + package_type                   = "Zip"
+      + publish                        = false
+      + qualified_arn                  = (known after apply)
+      + qualified_invoke_arn           = (known after apply)
+      + region                         = "us-east-1"
+      + reserved_concurrent_executions = -1
+      + response_streaming_invoke_arn  = (known after apply)
+      + role                           = (known after apply)
+      + runtime                        = "python3.14"
+      + signing_job_arn                = (known after apply)
+      + signing_profile_version_arn    = (known after apply)
+      + skip_destroy                   = false
+      + source_code_hash               = "97za2F2JQ5p2DkQFhVZZKgsRebHPG5rElraaqnXIPoM="
+      + source_code_size               = (known after apply)
+      + tags_all                       = {
+          + "Environment" = "Dev"
+          + "ManagedBy"   = "Terraform"
+          + "Project"     = "simplechat"
+        }
+      + timeout                        = 30
+
+      + environment {
+          + variables = {
+              + "MODEL_ID"                = "us.amazon.nova-lite-v1:0"
+              + "SHARED_BEDROCK_ROLE_ARN" = "arn:aws:iam::<ACCOUNT_ID>:role/simplechat-shared-bedrock"
+            }
+        }
+
+      + ephemeral_storage (known after apply)
+      + logging_config (known after apply)
+      + tracing_config (known after apply)
+    }
+```
 
 ## 宿題
 
 基礎の初回デプロイと動作確認は未実施。実装・発展1・発展2は、講座の順序に従い基礎完了後に進める。料金試算は実際のモデル、使用量とその時点の公式料金を確認してから記録する。
 
-- AIツールを使った箇所：教材の確認、ローカルビルドとTerraform設定の構文検証。
-- 本人が確認した範囲：未記入。
+- AIを使った箇所：教材の確認、実行環境の準備、アカウント照合、state保存先の作成、planの作成と記録。
+- 本人が行ったこと：AWS SSOのサインインと認証、招待先メールアドレスの選択。
 
 ## 片付け
 
-この作業ではAWSのリソースをまだ作成していない。今後作成した場合は、演習・宿題を終えて利用をやめる際に削除対象を確認し、stateを含めて片付けた結果を記録する。
+state保存用S3バケットを作成済み。**片付けは未実施。** 宿題を終えてAWSを使わなくなったとき、作成したリソースとstateの削除結果を記録する。
