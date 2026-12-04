@@ -2,7 +2,7 @@
 
 ## 現在の状態
 
-受講用AWSアカウントにSSOで接続し、Studentロールと配布されたアカウントを照合した。state保存用S3バケットを作り、画面をビルドした。本人がplanを承認し、アプリ本体をapplyした。未認証での画面表示・APIの拒否は確認済み。**本人のログイン・質問の送信・宿題は未実施。** 片付けはまだ行っていない。
+受講用AWSアカウントにSSOで接続し、Studentロールと配布されたアカウントを照合した。state保存用S3バケットを作り、本人がplanを承認してアプリ本体をapplyした。本人がログインし、チャットの回答とログを確認した。実装以降と片付けは未完了。
 
 ## 演習
 
@@ -11,7 +11,7 @@
 - STEP 3：`terraform fmt -check -recursive`、`terraform validate` は成功。planの最後は **36 to add, 0 to change, 0 to destroy**。CloudFront、S3、Cognito、API Gateway、Lambda、CloudWatch Logs、IAMロールなどが作成対象。
 - LambdaにはBedrockの `InvokeModel` と `InvokeModelWithResponseStream` を許可する。教材の設定では対象リソースが `*` で、共有Bedrock用ロールを引き受ける許可も含まれる。共有用設定は残っているが、今回の直接呼び出し確認では自分のアカウントのBedrockが利用可能だった。
 - STEP 4：`Apply complete! Resources: 36 added, 0 changed, 0 destroyed.` CloudFront distribution ID：`E3ETIPA0ZASGHS`。
-- STEP 5：画面URLへのGETはHTTP 200。ログインせずPOSTしたAPIはHTTP **401**。招待メールの到着を確認した。本人のログイン・質問の送信・回答・CloudWatch Logsの確認は未実施。
+- STEP 5：画面URLへのGETはHTTP 200。ログインせずPOSTしたAPIはHTTP **401**。招待された本人が初回ログインできた。「LoRAとは何ですか？短く教えてください。」と質問し、LoRAが低ランクの更新を用いてモデルを効率よく微調整する技術だという回答を得た。
 
 ### STEP 3 のplanから、Lambdaのブロック
 
@@ -66,10 +66,24 @@
 
 ## 宿題
 
-基礎の初回デプロイは完了したが、ログイン後の動作確認は未実施。実装・発展1・発展2は、講座の順序に従い基礎完了後に進める。料金試算は実際のモデル、使用量とその時点の公式料金を確認してから記録する。
+### 基礎
+
+- CloudWatch Logsで確認した呼び出し時刻は2026-12-04 16:23:15（日本時間）。モデルは `us.amazon.nova-lite-v1:0`、入力11・出力94・合計105トークン、終了理由は `end_turn`。Lambdaの実行時間は3065.43 ms、最大メモリ使用量は90 MBだった。
+- 画面自体はURLを知る人が開けるが、サインアップは無効で、ログインできるのは招待対象に設定されたユーザー。未認証ではチャットAPIを使えない。画面のS3は非公開で、CloudFront経由で配信される。
+- CloudFrontとS3が画面を配信し、Cognitoが認証、API Gatewayがリクエストを受け付け、LambdaがBedrockを呼ぶ。CloudWatch Logsに実行ログを記録し、Terraformのstateは別のS3バケットで管理する。
+- 月額試算：100人が1日10回、月20日利用すると仮定して20,000回。毎回の入出力が上記の11・94トークンだとし、Nova Liteの入力100万トークンあたり0.06ドル、出力100万トークンあたり0.24ドルを仮定すると、`20,000 × (11 × 0.06 + 94 × 0.24) / 1,000,000 = 0.4644ドル/月`。これは無料枠を引く前の推論料金のみ。会話履歴が長くなると入力が増え、Lambda・API Gateway・CloudFront・S3・CloudWatch Logsも別途課金される。単価は[AWSの解説記事](https://aws.amazon.com/blogs/machine-learning/effective-cost-optimization-strategies-for-amazon-bedrock/)を用いた試算であり、最新の適用単価は[料金表](https://aws.amazon.com/bedrock/pricing/)で確認する。
+
+### 実装：モデルを1か所変えて比較
+
+- 理由：同じAPIのまま、異なる規模のNovaモデルの回答を比較するため。`terraform.tfvars` の `model_id` を `us.amazon.nova-lite-v1:0` から `us.amazon.nova-micro-v1:0` に変更した。
+- 変更前のplanは `aws_lambda_function.chat` の環境変数 `MODEL_ID` のみをその場で更新し、**0 add, 1 change, 0 destroy**。確認したplanをapplyした。
+- 基礎と同じ「LoRAとは何ですか？短く教えてください。」を、履歴なしでLambdaに直接送った。MicroもHTTP 200で回答し、LoRAを低ランク行列を用いる効率的な微調整手法と説明した。Liteも低ランクの更新による計算量・メモリ削減を説明しており、どちらも大筋は共通していた。1問1回の比較であり、品質や速度の優劣を一般化できない。Microの文中の「特定のランクの要素のみを更新」という表現は、説明としてやや分かりにくかった。
+- 設定を元に戻してplanを確認し、**0 add, 1 change, 0 destroy** をapply。復元後も同じ質問にHTTP 200で回答することを確認した。
+
+発展1・発展2は未完了。
 
 - AIを使った箇所：教材の確認、実行環境の準備、アカウント照合、state保存先の作成、planの作成と記録。
-- 本人が行ったこと：AWS SSOのサインインと認証、招待先メールアドレスの選択、planの承認。
+- 本人が行ったこと：AWS SSOのサインインと認証、招待先メールアドレスの選択、planの承認、チャットアプリの初回ログインとパスワード変更。
 
 ## 片付け
 
