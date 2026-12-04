@@ -2,7 +2,7 @@
 
 ## 現在の状態
 
-受講用AWSアカウントにSSOで接続し、Studentロールと配布されたアカウントを照合した。state保存用S3バケットを作り、画面をビルドし、初回planまで実行した。**アプリ本体のapply・動作確認・宿題は未実施。** S3のstate保存用バケットは作成済みで、片付けはまだ行っていない。
+受講用AWSアカウントにSSOで接続し、Studentロールと配布されたアカウントを照合した。state保存用S3バケットを作り、画面をビルドした。本人がplanを承認し、アプリ本体をapplyした。未認証での画面表示・APIの拒否は確認済み。**本人のログイン・質問の送信・宿題は未実施。** 片付けはまだ行っていない。
 
 ## 演習
 
@@ -10,7 +10,8 @@
 - STEP 2：既存のstateバケットがないことを確認して新規作成し、非公開・バージョニング・暗号化などを設定。画面の `npm ci` と `npm run build` は成功。
 - STEP 3：`terraform fmt -check -recursive`、`terraform validate` は成功。planの最後は **36 to add, 0 to change, 0 to destroy**。CloudFront、S3、Cognito、API Gateway、Lambda、CloudWatch Logs、IAMロールなどが作成対象。
 - LambdaにはBedrockの `InvokeModel` と `InvokeModelWithResponseStream` を許可する。教材の設定では対象リソースが `*` で、共有Bedrock用ロールを引き受ける許可も含まれる。共有用設定は残っているが、今回の直接呼び出し確認では自分のアカウントのBedrockが利用可能だった。
-- STEP 4・5：**未実施**。apply、画面へのログイン、回答、ログイン前の401、CloudWatch Logsは確認できていない。
+- STEP 4：`Apply complete! Resources: 36 added, 0 changed, 0 destroyed.` CloudFront distribution ID：`E3ETIPA0ZASGHS`。
+- STEP 5：画面URLへのGETはHTTP 200。ログインせずPOSTしたAPIはHTTP **401**。招待メールの到着を確認した。本人のログイン・質問の送信・回答・CloudWatch Logsの確認は未実施。
 
 ### STEP 3 のplanから、Lambdaのブロック
 
@@ -65,11 +66,11 @@
 
 ## 宿題
 
-基礎の初回デプロイと動作確認は未実施。実装・発展1・発展2は、講座の順序に従い基礎完了後に進める。料金試算は実際のモデル、使用量とその時点の公式料金を確認してから記録する。
+基礎の初回デプロイは完了したが、ログイン後の動作確認は未実施。実装・発展1・発展2は、講座の順序に従い基礎完了後に進める。料金試算は実際のモデル、使用量とその時点の公式料金を確認してから記録する。
 
 - AIを使った箇所：教材の確認、実行環境の準備、アカウント照合、state保存先の作成、planの作成と記録。
-- 本人が行ったこと：AWS SSOのサインインと認証、招待先メールアドレスの選択。
+- 本人が行ったこと：AWS SSOのサインインと認証、招待先メールアドレスの選択、planの承認。
 
 ## 片付け
 
-state保存用S3バケットを作成済み。**片付けは未実施。** 宿題を終えてAWSを使わなくなったとき、作成したリソースとstateの削除結果を記録する。
+state保存用S3バケットとアプリ本体のリソースを作成済み。**片付けは未実施。** 宿題を終えてAWSを使わなくなったとき、作成したリソースとstateの削除結果を記録する。
