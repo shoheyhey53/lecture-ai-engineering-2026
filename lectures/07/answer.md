@@ -2,7 +2,7 @@
 
 ## 現在の状態
 
-受講用AWSアカウントにSSOで接続し、Studentロールと配布されたアカウントを照合した。state保存用S3バケットを作り、本人がplanを承認してアプリ本体をapplyした。本人がログインし、チャットの回答とログを確認した。モデルを変更して比較し、元に戻した。発展1はGemini APIの混雑エラーで接続成功を確認できず、発展2と片付けも未完了。
+受講用AWSアカウントにSSOで接続し、Studentロールと配布されたアカウントを照合した。state保存用S3バケットを作り、本人がplanを承認してアプリ本体をapplyした。本人がログインし、チャットの回答とログを確認した。モデルを変更して比較し、元に戻した。発展1はGemini APIの混雑エラーを観測した後、再試行で成功し、元に戻した。発展2と片付けは未完了。
 
 ## 演習
 
@@ -80,17 +80,19 @@
 - 基礎と同じ「LoRAとは何ですか？短く教えてください。」を、履歴なしでLambdaに直接送った。MicroもHTTP 200で回答し、LoRAを低ランク行列を用いる効率的な微調整手法と説明した。Liteも低ランクの更新による計算量・メモリ削減を説明しており、どちらも大筋は共通していた。1問1回の比較であり、品質や速度の優劣を一般化できない。Microの文中の「特定のランクの要素のみを更新」という表現は、説明としてやや分かりにくかった。
 - 設定を元に戻してplanを確認し、**0 add, 1 change, 0 destroy** をapply。復元後も同じ質問にHTTP 200で回答することを確認した。
 
-### 発展1：Geminiへの接続（途中）
+### 発展1：Geminiへの接続
 
 最初にCodespacesから `gemini-3.5-flash-lite` に基礎と同じ質問を送り、HTTP 200で回答を得た。トークン数は入力12、出力130、合計142だった。画面側の履歴をGeminiの `user`・`model` に変換し、Secrets Managerからキーを読むコードを用意した。役割の変換、キー取得のキャッシュ、回答解析とHTTPエラー処理はモックで確認した。
 
 本人の明示的な承認を得て、CodespacesのキーをSecrets Managerに保存。Terraformのplanは当該シークレットだけの `GetSecretValue` 権限1件の追加とLambdaの更新で、削除なし。`Apply complete! Resources: 1 added, 1 changed, 0 destroyed.` だった。キーの値はTerraformやGitに保存していない。
 
-Lambdaに同じ質問を2回送ったところ、どちらもアプリ側はHTTP 500となった。CloudWatch LogsにはGemini APIがHTTP 503を返したことが記録された。切り分けとしてCodespacesから直接呼び出したところ、`gemini-3.5-flash-lite` と他の候補モデルでも503を観測し、Gemini側からアクセス集中を示すメッセージが返った。別の候補ではHTTP 404も観測した。初回の直接接続は成功したが、**今回のLambdaからのGemini回答は確認できていない**。外部サービスが復旧した後に再試行し、必要な修正を判断する。
+最初はLambdaに同じ質問を2回送り、どちらもアプリ側はHTTP 500となった。CloudWatch LogsにはGemini APIがHTTP 503を返したことが記録された。切り分けとしてCodespacesから直接呼び出したところ、`gemini-3.5-flash-lite` と他の候補モデルでも503を観測し、Gemini側からアクセス集中を示すメッセージが返った。別の候補ではHTTP 404も観測した。API自体の一時的な混雑が疑われたため、コード変更を急がず時間を置いて再試行した。
 
-アプリを使える状態に戻すため、発展1のコードと `model_id` を元に戻し、planでLambdaの更新とGemini用IAM権限1件の削除を確認してapplyした。`Apply complete! Resources: 0 added, 1 changed, 1 destroyed.` 復元後、同じ質問をLambdaに直接送りHTTP 200でNova Liteの回答を得た。Gemini実装はGitのコミット履歴に残した。**Secrets Managerのキーは、再試行と最終的な片付けのため残っている。**
+2026年12月6日、日本時間23:14頃の再試行では、同じ設定のLambdaに直接質問してHTTP 200を確認し、続けてチャット画面からも同じ質問に回答を得た。画面からの呼び出しのログには `gemini-3.5-flash-lite`、入力12・出力111・合計123トークン、Lambda実行時間985.75 msと記録された。前回は同じキー・モデルを使う直接接続でも503だったことと、今回はコードを変更せず成功したことから、一時的なサービス側の混雑と整合する。原因を断定はしない。
 
-発展1の再試行・発展2は未完了。
+実験の後、発展1のコードと `model_id` を元に戻し、planでLambdaの更新とGemini用IAM権限1件の削除を確認してapplyした。`Apply complete! Resources: 0 added, 1 changed, 1 destroyed.` 復元後、画面から質問して回答を得て、ログの `Using model` が `us.amazon.nova-lite-v1:0` であること、Terraform planが `No changes` であることも確認した。Gemini実装はGitのコミット履歴に残した。**Secrets Managerのキーは最終的な片付けまで残っている。**
+
+発展2は未完了。
 
 - AIを使った箇所：教材の確認、実行環境の準備、アカウント照合、state保存先の作成、planの作成と記録。
 - 本人が行ったこと：AWS SSOのサインインと認証、招待先メールアドレスの選択、planの承認、チャットアプリの初回ログインとパスワード変更。
