@@ -92,7 +92,13 @@
 
 実験の後、発展1のコードと `model_id` を元に戻し、planでLambdaの更新とGemini用IAM権限1件の削除を確認してapplyした。`Apply complete! Resources: 0 added, 1 changed, 1 destroyed.` 復元後、画面から質問して回答を得て、ログの `Using model` が `us.amazon.nova-lite-v1:0` であること、Terraform planが `No changes` であることも確認した。Gemini実装はGitのコミット履歴に残した。**Secrets Managerのキーは最終的な片付けまで残っている。**
 
-発展2は未完了。
+### 発展2：Blue/Green（準備中）
+
+開始前に、コードが元に戻っていること、Nova Liteに復元されていること、Terraform planが `No changes` であることを確認した。AIが `publish`、Lambdaエイリアス、API Gatewayの接続先と権限、変数・出力の変更を準備し、構文検証を行った。
+
+初期構成のplanは **3 to add, 3 to change, 2 to destroy**。新たなエイリアス、Lambdaのバージョン公開、APIの接続先とステージの変更、APIデプロイとLambda呼び出し権限の置き換えが含まれる。アプリやS3バケット、CloudFrontの削除は計画されていない。**このplanはまだ適用していない。**
+
+2-1では、本人が変更とplanを確認して自分で切り替え・切り戻しを行う。その後の2-2では、AIの報告とplanを本人が3段階で確認する。判断基準は、エラー0件、回答が質問に沿っていること、応答時間を比較することを候補とし、切り替え前に本人が決める。
 
 - AIを使った箇所：教材の確認、実行環境の準備、アカウント照合、state保存先の作成、planの作成と記録。
 - 本人が行ったこと：AWS SSOのサインインと認証、招待先メールアドレスの選択、planの承認、チャットアプリの初回ログインとパスワード変更。
