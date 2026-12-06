@@ -10,7 +10,7 @@
 - STEP 2：既存のstateバケットがないことを確認して新規作成し、非公開・バージョニング・暗号化などを設定。画面の `npm ci` と `npm run build` は成功。
 - STEP 3：`terraform fmt -check -recursive`、`terraform validate` は成功。planの最後は **36 to add, 0 to change, 0 to destroy**。CloudFront、S3、Cognito、API Gateway、Lambda、CloudWatch Logs、IAMロールなどが作成対象。
 - LambdaにはBedrockの `InvokeModel` と `InvokeModelWithResponseStream` を許可する。教材の設定では対象リソースが `*` で、共有Bedrock用ロールを引き受ける許可も含まれる。共有用設定は残っているが、今回の直接呼び出し確認では自分のアカウントのBedrockが利用可能だった。
-- STEP 4：`Apply complete! Resources: 36 added, 0 changed, 0 destroyed.` CloudFront distribution ID：`E3ETIPA0ZASGHS`。
+- STEP 4：`Apply complete! Resources: 36 added, 0 changed, 0 destroyed.`
 - STEP 5：画面URLへのGETはHTTP 200。ログインせずPOSTしたAPIはHTTP **401**。招待された本人が初回ログインできた。「LoRAとは何ですか？短く教えてください。」と質問し、LoRAが低ランクの更新を用いてモデルを効率よく微調整する技術だという回答を得た。
 
 ### STEP 3 のplanから、Lambdaのブロック
@@ -92,15 +92,19 @@
 
 実験の後、発展1のコードと `model_id` を元に戻し、planでLambdaの更新とGemini用IAM権限1件の削除を確認してapplyした。`Apply complete! Resources: 0 added, 1 changed, 1 destroyed.` 復元後、画面から質問して回答を得て、ログの `Using model` が `us.amazon.nova-lite-v1:0` であること、Terraform planが `No changes` であることも確認した。Gemini実装はGitのコミット履歴に残した。**Secrets Managerのキーは最終的な片付けまで残っている。**
 
-### 発展2：Blue/Green（準備中）
+### 発展2：Blue/Green（実施途中）
 
 開始前に、コードが元に戻っていること、Nova Liteに復元されていること、Terraform planが `No changes` であることを確認した。AIが `publish`、Lambdaエイリアス、API Gatewayの接続先と権限、変数・出力の変更を準備し、構文検証を行った。
 
 初期構成のplanは **3 to add, 3 to change, 2 to destroy**。新たなエイリアス、Lambdaのバージョン公開、APIの接続先とステージの変更、APIデプロイとLambda呼び出し権限の置き換えが含まれる。アプリやS3バケット、CloudFrontの削除は計画されていない。本人がplanを確認して適用した後、AIがエイリアス `live` がNova Liteのバージョン1を指していること、チャット画面から回答が返ることを確認した。
 
-次に、Blueをバージョン1・Nova Lite、Greenを新しいバージョン・Nova Microとし、90% / 10%に振り分けるplanを作成。結果は **0 to add, 2 to change, 0 to destroy** で、Lambdaとエイリアスのみを更新する。まだ適用していない。
+次に、Blueをバージョン1・Nova Lite、Greenをバージョン2・Nova Microとし、90% / 10%に振り分けるplanを作成。結果は **0 to add, 2 to change, 0 to destroy**。本人から操作を任されたAIがChromeのCodespacesで適用し、同じ質問を30回送信した。Blueは26回、Greenは4回で、いずれもエラー0件、回答に「東京」を含んだ。コールドスタートを除く平均実行時間は、Blueが25件で644.0 ms、Greenが3件で337.79 msだった。少数の同一質問による観測であり、モデル全般の速度や品質の優劣を示すものではない。
 
-判断基準の提案は、エラー0件、両バージョンとも最低3件、回答が質問に沿っていること、コールドスタートを除く平均応答時間がGreenでBlueの2倍以内。Greenが3件未満なら追加で呼び出し、それでも判断できない場合は切り替えを保留する。本人がこの基準とplanを確認して適用する。2-2では、AIの報告とplanを本人が3段階で確認する。
+AIが提案した判断基準は、エラー0件、両バージョンとも最低3件、回答が質問に沿っていること、コールドスタートを除く平均実行時間がGreenでBlueの2倍以内。今回の観測が基準に沿うとAIが判断し、本人の操作委任に基づきGreenへ100%切り替えた。30回の追加送信はすべてGreenで、エラー0件だった。
+
+続いて元のBlueに戻し、エイリアスの更新が完了するまで12.51秒かかった（planの作成時間は含まない）。元のバージョン1に全件が向くことを確認した。また、AWS側で一時的にエイリアスをバージョン2に変更し、Terraform planが設定の差分を検出してバージョン1へ戻す計画を示すことを確認。そのplanを適用し、バージョン1に復元した。これらの操作と判断はAIが行った。
+
+2-2では、別の変更についてAIがplanと観測結果を報告し、適用や切り替えの判断を本人が確認する。まだ実施途中。
 
 - AIを使った箇所：教材の確認、実行環境の準備、アカウント照合、state保存先の作成、planの作成と記録。
 - 本人が行ったこと：AWS SSOのサインインと認証、招待先メールアドレスの選択、planの承認、チャットアプリの初回ログインとパスワード変更。
