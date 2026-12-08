@@ -6,6 +6,7 @@ FunctionModel は、決めたとおりに応答する偽モデル。1回目は�
 
 import json
 
+import pytest
 from pydantic_ai.messages import ModelResponse, TextPart, ToolCallPart, ToolReturnPart
 from pydantic_ai.models.function import FunctionModel
 
@@ -14,6 +15,23 @@ from app import gate
 
 HIT = {"page_id": "lec02-main-p052", "lecture": 2, "page": 52, "content": "元の重みは固定し、差分だけを学習する"}
 CASE = {"id": "lec02-lora", "question": "LoRAは何を固定しますか？", "expect_lecture": 2}
+
+
+@pytest.mark.parametrize(
+    ("answer", "retrieved", "expected"),
+    [
+        ("（第2回・PDF p.52）", {(2, 52)}, True),
+        ("（第2回・PDF p.99）", {(2, 52)}, False),
+        ("（第2回・PDF p.51, p.52）", {(2, 51), (2, 52)}, True),
+        ("（第2回・PDF p.51, p.99）", {(2, 51), (2, 52)}, False),
+        ("（第1回・PDF p.10）（第2回・PDF p.52）", {(1, 10), (2, 52)}, True),
+        ("（第1回・PDF p.10）（第2回・PDF p.52）", {(1, 10), (1, 52)}, False),
+        ("出典のない回答", {(2, 52)}, False),
+    ],
+)
+def test_cited_pages_must_be_retrieved(answer, retrieved, expected):
+    checks = gate.check_answer(answer, ["search_materials"], [], 2, retrieved)
+    assert checks["cited_pages_retrieved"] is expected
 
 
 def fake_model(answer: str) -> FunctionModel:
