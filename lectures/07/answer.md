@@ -2,7 +2,7 @@
 
 ## 現在の状態
 
-受講用AWSアカウントにSSOで接続し、Studentロールと配布されたアカウントを照合した。state保存用S3バケットを作り、本人がplanを承認してアプリ本体をapplyした。本人がログインし、チャットの回答とログを確認した。モデルを変更して比較し、元に戻した。発展1はGemini APIの混雑エラーを観測した後、再試行で成功し、元に戻した。発展2では段階的な配信と切り戻しを確認した。片付けは未完了。
+受講用AWSアカウントにSSOで接続し、Studentロールと配布されたアカウントを照合した。state保存用S3バケットを作り、本人がplanを承認してアプリ本体をapplyした。本人がログインし、チャットの回答とログを確認した。モデルを変更して比較し、元に戻した。発展1はGemini APIの混雑エラーを観測した後、再試行で成功し、元に戻した。発展2では段階的な配信と切り戻しを確認した。使用後、AWSリソースを片付けた。
 
 ## 演習
 
@@ -90,7 +90,7 @@
 
 2026年12月6日、日本時間23:14頃の再試行では、同じ設定のLambdaに直接質問してHTTP 200を確認し、続けてチャット画面からも同じ質問に回答を得た。画面からの呼び出しのログには `gemini-3.5-flash-lite`、入力12・出力111・合計123トークン、Lambda実行時間985.75 msと記録された。前回は同じキー・モデルを使う直接接続でも503だったことと、今回はコードを変更せず成功したことから、一時的なサービス側の混雑と整合する。原因を断定はしない。
 
-実験の後、発展1のコードと `model_id` を元に戻し、planでLambdaの更新とGemini用IAM権限1件の削除を確認してapplyした。`Apply complete! Resources: 0 added, 1 changed, 1 destroyed.` 復元後、画面から質問して回答を得て、ログの `Using model` が `us.amazon.nova-lite-v1:0` であること、Terraform planが `No changes` であることも確認した。Gemini実装はGitのコミット履歴に残した。**Secrets Managerのキーは最終的な片付けまで残っている。**
+実験の後、発展1のコードと `model_id` を元に戻し、planでLambdaの更新とGemini用IAM権限1件の削除を確認してapplyした。`Apply complete! Resources: 0 added, 1 changed, 1 destroyed.` 復元後、画面から質問して回答を得て、ログの `Using model` が `us.amazon.nova-lite-v1:0` であること、Terraform planが `No changes` であることも確認した。Gemini実装はGitのコミット履歴に残した。Secrets Managerのキーはその時点では残し、最終的な片付けで削除した。
 
 ### 発展2：Blue/Green（実施途中）
 
@@ -124,4 +124,8 @@ AIはBlueを100%に戻す `advanced2-rollback.tfplan` を作成した。変更�
 
 ## 片付け
 
-state保存用S3バケット、アプリ本体のリソース、およびTerraform管理外のSecrets Managerのシークレットを作成済み。**片付けは未実施。** 宿題を終えてAWSを使わなくなったとき、シークレットも含め、作成したリソースとstateの削除結果を記録する。
+2026年12月9日、本人がAWSの片付けを依頼し、SSOで再認証した。Codexが受講用アカウントを照合し、Terraformの削除計画がアプリ用リソース37件の削除のみであることを確認して適用した。結果は `0 added, 0 changed, 37 destroyed` だった。
+
+Terraformのstateに管理中のリソースがないことと、state保存用S3バケットの中身が講座のstateとロックファイルだけであることを確認したうえで、バージョンと削除マーカーを含めてバケットを削除した。Terraform管理外の `simplechat/gemini-api-key` も削除した。
+
+削除後、CloudFront、アプリ用とstate用のS3バケット、Lambda、API Gateway、Cognitoユーザープール、CloudWatchロググループ、Secrets Managerのシークレットが存在しないことをAWS APIで確認した。
